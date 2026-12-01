@@ -963,11 +963,21 @@ const cellHTML=(f,v)=>v===undefined||v===null||v===''?'<span style="color:var(--
 function fieldHTML(f,v,rec){const[k,l,t,o]=f,id='mf-'+k;
  if(o==='hid')return '';
  if(t==='ro')return `<div><label for="${id}">${l}</label><input id="${id}" class="ro" readonly tabindex="-1" value="${esc(v)}" autocomplete="off"></div>`;
- if(t==='area'&&f[4]){const hk=f[4];return `<div class="r24b"><label for="${id}">${l}</label><div class="rr"><div><label for="mf-${hk}" style="font-size:11px">Horario</label><input id="mf-${hk}" type="time" value="${esc((rec&&rec[hk])||'')}"></div><textarea id="${id}">${esc(v)}</textarea></div></div>`}
+ if(t==='area'&&f[4]){const hk=f[4],ex=(k==='col2'||k==='col3'),has=x=>rec&&rec[x]!=null&&String(rec[x]).trim()!=='',shown=!ex||has(k)||has(hk);
+  const blk=`<div class="r24b${ex?' r24x':''}" id="blk-${k}"${shown?'':' style="display:none"'}><label for="${id}">${l}${ex?` <button type="button" class="s g noprint" data-colx="rm" data-k="${k}" style="margin-left:8px">✕ Quitar colación</button>`:''}</label><div class="rr"><div><label for="mf-${hk}" style="font-size:11px">Horario</label><input id="mf-${hk}" type="time" value="${esc((rec&&rec[hk])||'')}"></div><textarea id="${id}">${esc(v)}</textarea></div></div>`;
+  if(k!=='col3')return blk;
+  const allShown=(has('col2')||has('hcol2'))&&(has('col3')||has('hcol3'));
+  return blk+`<div class="noprint" id="colx-addw" style="grid-column:1/-1${allShown?';display:none':''}"><button type="button" class="s g" data-colx="add">＋ Agregar otra colación</button></div>`}
  if(t==='area'&&k==='ev')return `<div style="grid-column:1/-1"><label>${l}</label><div class="gap" style="margin:2px 0 4px"><button type="button" class="s g" data-bold="${id}" title="Negrita (Ctrl+B)" aria-label="Negrita" style="font-weight:800;min-width:30px">B</button></div><div id="${id}" class="rte" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(l)}">${rteHTML(v)}</div></div>`;
   if(t==='area')return `<div style="grid-column:1/-1"><label for="${id}">${l}</label><textarea id="${id}">${esc(v)}</textarea></div>`;
  if(t==='sel')return `<div><label for="${id}">${l}</label><select id="${id}">${o.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select></div>`;
  return `<div><label for="${id}">${l}</label><input id="${id}" type="${t==='num'?'number':t==='dl'?'text':t}" ${t==='num'?'step="any"':''} value="${esc(v)}" ${t==='dl'?`list="dl-${k}"`:''} autocomplete="off">${t==='dl'?`<datalist id="dl-${k}">${o.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}</div>`}
+/* Colaciones extra de la nota subsecuente: agregar / quitar */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-colx]');if(!b)return;
+ const xs=()=>[...document.querySelectorAll('.r24x')];
+ if(b.dataset.colx==='add'){const x=xs().find(q=>q.style.display==='none');if(x){x.style.display='';const t=x.querySelector('textarea');if(t)t.focus()}}
+ else{const x=document.getElementById('blk-'+b.dataset.k);if(x){x.querySelectorAll('textarea,input').forEach(i=>{i.value='';i.dispatchEvent(new Event('input',{bubbles:true}))});x.style.display='none'}}
+ const w=document.getElementById('colx-addw');if(w)w.style.display=xs().some(q=>q.style.display==='none')?'':'none'});
 let MF=null;                                       // formulario abierto: {key,id}
 function modView(key){const M=MODS[key];return{t:M.t,
  h(){let p=cur();if(MF&&MF.key!==key)MF=null;const npm=!!(M.newp&&MF&&MF.np);if(!p&&!npm)return noP+(M.newp?'<p><button data-x="newpat">+ Nota de paciente no registrado</button></p>':'');if(npm)p={id:'',nombre:'',mod:{}};
@@ -1410,7 +1420,7 @@ const SL=(k,l,o,w)=>{const cv=k==='ec'&&ECL[I[k]]?ECL[I[k]]:I[k],oo=cv&&!o.inclu
   q('¿Realiza alguna actividad física?',ox('af',['Sí','No'])+ti('af.c','Cuál'))+q('¿Con qué frecuencia y duración?',ti('af.f'))+q('¿Cuántas horas duerme en promedio por noche?',ti('sue'))+
   q('¿Pasa mucho tiempo sentado durante el día?',ox('sent',['Sí','No'])+ti('sent.h','Horas'))+
   q('Consumo de alcohol:',ti('alc','Consumo')+ti('alc.f','Frecuencia')+ti('alc.c','Cantidad'))+q('Consumo de tabaco:',ti('tab','Consumo')+ti('tab.f','Frecuencia')+ti('tab.c','Cantidad'))+
-  q('Consumo de otras sustancias:',ox('sus',['Sí','No'])+ti('sus.c','Cuál')+ti('sus.f','Frecuencia'))+q('Tiempo de suspensión:',ti('sus.t','Ej. 6 meses')))+
+  q('Consumo de otras sustancias:',ox('sus',['Sí','No'])+ti('sus.c','Cuál')+ti('sus.f','Frecuencia'))+q('Tiempo de suspensión:',ti('sus.t','Ej. 6 meses')+ti('sus.tf','Frecuencia')))+
  sec('Valoración antropométrica',antro)+
  sec('Indicadores dietéticos',`<div class="keep">`+
   q('¿Cuánta agua toma al día? (Vasos / L):',ti('agua'))+q('¿Con qué frecuencia?',ox('aguaf',['1 vez al día','2-3 veces al día','4-5 veces al día']))+
@@ -1454,7 +1464,7 @@ function instI(){const p=hcPat();if(!p)return;const I=p.hci=p.hci||{},v=$('#view
 /* ---------- Notas de pacientes subsecuentes (por paciente, la más reciente primero) ---------- */
 MODS.notas={t:'Notas de pacientes subsecuentes',print:1,newp:1,nohead:1,
  f:[['date','Fecha','date'],['hora','Hora','time'],['edad','Edad (automática)','ro'],['ev','Evolución nutricional actual (síntomas y signos)','area'],
-  ['des','R24 hrs · Desayuno','area','','hdes'],['com','R24 hrs · Comida','area','','hcom'],['cen','R24 hrs · Cena','area','','hcen'],['col','R24 hrs · Colación','area','','hcol'],['col2','R24 hrs · Colación 2 (opcional)','area','','hcol2'],['col3','R24 hrs · Colación 3 (opcional)','area','','hcol3'],
+  ['des','R24 hrs · Desayuno','area','','hdes'],['com','R24 hrs · Comida','area','','hcom'],['cen','R24 hrs · Cena','area','','hcen'],['col','R24 hrs · Colación','area','','hcol'],['col2','R24 hrs · Colación 2','area','','hcol2'],['col3','R24 hrs · Colación 3','area','','hcol3'],
   ['hdes','Horario desayuno','time','hid'],['hcom','Horario comida','time','hid'],['hcen','Horario cena','time','hid'],['hcol','Horario colación','time','hid'],['hcol2','Horario colación 2','time','hid'],['hcol3','Horario colación 3','time','hid'],
   ['peso','Peso actual (kg)','num'],['talla','Talla actual (cm)','num'],['pideal','Peso ideal (kg)','num'],['imc','IMC (automático)','ro'],['pct','Percentil (menores, automático)','ro'],['dxi','Diagnóstico por IMC (automático)','ro'],['cin','C. cintura (cm)','num'],['abd','C. abdominal (cm)','num'],['pgr','% de grasa','num'],['pmu','% de músculo','num'],['gvis','Grasa visceral (nivel)','num'],
   ['bfecha','Fecha de los bioquímicos','date'],['glu','Glucosa sérica (mg/dL)','num'],['hb','Hemoglobina (g/dL)','num'],['colt','Colesterol total (mg/dL)','num'],['hdl','HDL (mg/dL)','num'],['ldl','LDL (mg/dL)','num'],['tg','Triglicéridos (mg/dL)','num'],['urea','Urea (mg/dL)','num'],['cre','Creatinina (mg/dL)','num'],
@@ -1693,7 +1703,7 @@ function paperModel(p){const I=p.hci||{},cs=csort(p),B=[];
  L(T_('Consumo de alcohol: '),YN(I.alc),XT(I.alc,6),G,lb('Frecuencia:',I['alc.f'],10),G,lb('Cantidad:',I['alc.c'],10));
  L(T_('Consumo de tabaco: '),YN(I.tab),XT(I.tab,6),G,lb('Frecuencia:',I['tab.f'],10),G,lb('Cantidad:',I['tab.c'],10));
  L(T_('Consumo de otras sustancias: '),O(I.sus==='Sí','Sí'),O(I.sus==='No','No'),T_('¿Cuál? '),U(I['sus.c'],10),G,lb('Frecuencia:',I['sus.f'],10));
- L(lb('Tiempo de suspensión:',I['sus.t'],18));
+ L(lb('Tiempo de suspensión:',I['sus.t'],18),G,lb('Frecuencia:',I['sus.tf'],10));
  B.push({t:'pb'});
  /* ===== HOJA 2 ===== */
  HD();
